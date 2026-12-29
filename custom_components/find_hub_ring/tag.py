@@ -15,7 +15,7 @@ from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 
-from .const import DEFAULT_SECONDS, DOMAIN
+from .const import DEFAULT_SECONDS, DEFAULT_VOLUME, DOMAIN
 from .protocol import BEACON_ACTIONS, CHALLENGE_LENGTH, FAILED, ring_request, ring_state
 
 _LOGGER = logging.getLogger(__name__)
@@ -34,7 +34,7 @@ class Tag:
         self.hass = hass
         self.name = name
         self.seconds: float = DEFAULT_SECONDS
-        self.volume = 0
+        self.volume = DEFAULT_VOLUME
         self._cipher = get_cipher_for_irk(bytes.fromhex(irk))
         self._key = bytes.fromhex(ring_key)
         self._lock = asyncio.Lock()

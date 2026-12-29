@@ -26,16 +26,16 @@ async def fails(hass, reason):
 async def test_ring_and_stop(hass, entry, tag):
     await press(hass)
     await press(hass, "button.wallet_stop_ringing")
-    assert tag.rang == [b"\xff\x00\x64\x00", b"\x00\x00\x00\x00"]
+    assert tag.rang == [b"\xff\x02\x58\x03", b"\x00\x00\x00\x00"]  # as recorded from the Find Hub app
     assert tag.connects == tag.disconnects == 2
 
 
 async def test_settings(hass, entry, tag):
     await hass.services.async_call("number", "set_value", {"entity_id": "number.wallet_ring_time", "value": 30}, blocking=True)
-    await hass.services.async_call("select", "select_option", {"entity_id": "select.wallet_ring_volume", "option": "high"}, blocking=True)
+    await hass.services.async_call("select", "select_option", {"entity_id": "select.wallet_ring_volume", "option": "low"}, blocking=True)
     assert hass.states.get("number.wallet_ring_time").state == "30"
     await press(hass)
-    assert tag.rang == [b"\xff" + (300).to_bytes(2, "big") + b"\x03"]
+    assert tag.rang == [b"\xff" + (300).to_bytes(2, "big") + b"\x01"]
 
 
 async def test_newest_address_wins(hass, tag, nearby):

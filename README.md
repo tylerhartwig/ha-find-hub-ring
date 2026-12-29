@@ -4,6 +4,8 @@ Home Assistant integration that rings Google Find Hub tags (tested with Chipolo)
 your ESPHome proxies. No Google login in Home Assistant, nothing leaves the house.
 
 Each tag gets **Ring** and **Stop ringing** buttons, and settings for ring time and volume.
+The defaults, 60 seconds and high, are what the Find Hub app sends. Chipolo tags play a different, broken-up
+sound for shorter or quieter rings.
 
 ## What you need
 - A Bluetooth proxy in reach that allows active connections.
