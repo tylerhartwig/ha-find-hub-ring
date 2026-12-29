@@ -1,0 +1,14 @@
+{
+  "domain": "find_hub_ring",
+  "name": "Find Hub Ring",
+  "after_dependencies": ["private_ble_device"],
+  "codeowners": ["@tylerhartwig"],
+  "config_flow": true,
+  "dependencies": ["bluetooth_adapters"],
+  "documentation": "https://github.com/tylerhartwig/ha-find-hub-ring",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/tylerhartwig/ha-find-hub-ring/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

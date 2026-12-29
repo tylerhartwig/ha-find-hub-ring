@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a tag",
+        "description": "Pick the tag and enter its ring key. The tag must already be set up as a Private BLE Device.",
+        "data": {"irk": "Tag", "ring_key": "Ring key", "name": "Name"},
+        "data_description": {
+          "ring_key": "16 characters, from find_hub_ring_keys.py",
+          "name": "Leave empty to use the tag's name"
+        }
+      },
+      "reconfigure": {
+        "title": "New ring key",
+        "description": "A tag gets a new ring key when it is reset or paired again.",
+        "data": {"ring_key": "Ring key"}
+      }
+    },
+    "error": {"invalid_ring_key": "A ring key is 16 characters: 0-9 and a-f."},
+    "abort": {
+      "already_configured": "This tag is already set up.",
+      "no_private_ble_device": "No tag left to add. Add the tag as a Private BLE Device first.",
+      "reconfigure_successful": "The ring key was changed."
+    }
+  },
+  "entity": {
+    "button": {"ring": {"name": "Ring"}, "stop": {"name": "Stop ringing"}},
+    "number": {"ring_time": {"name": "Ring time"}},
+    "select": {
+      "volume": {
+        "name": "Ring volume",
+        "state": {"default": "Default", "low": "Low", "medium": "Medium", "high": "High"}
+      }
+    }
+  },
+  "exceptions": {
+    "not_found": {"message": "{name} isn't in range of any Bluetooth proxy."},
+    "no_connection": {"message": "Couldn't connect to {name}. It may be too far away or busy with a phone. Try again."},
+    "refused": {"message": "{name} refused the ring key. If it was reset or paired again, it needs a new one."},
+    "not_supported": {"message": "{name} doesn't offer the Find Hub ring command. Try once more; if it was just updated, the first try can fail."},
+    "ring_failed": {"message": "{name} answered, but couldn't start ringing."}
+  }
+}

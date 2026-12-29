@@ -1,0 +1,101 @@
+"""A pretend tag that follows the spec, and Home Assistant set up around it."""
+
+import hashlib
+import hmac
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from bleak.exc import BleakError
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.find_hub_ring.const import CONF_IRK, CONF_RING_KEY, DOMAIN
+
+IRK = "ec0234a357c8ad05341010a60a397d9b"  # with ADDRESS: the Bluetooth spec's sample data
+ADDRESS = "70:81:94:0D:FB:AA"
+KEY = "0001020304050607"
+
+
+class FakeTag:
+    """The tag's side of the protocol."""
+
+    def __init__(self):
+        self.key = bytes.fromhex(KEY)
+        self.nonce = 0
+        self.rang = []
+        self.reply_state = 0
+        self.genuine = True
+        self.connects = self.disconnects = 0
+        self.connect_error = None
+        self.has_ring = True
+        self.cache_cleared = False
+        self.services = SimpleNamespace(get_characteristic=lambda _: object() if self.has_ring else None)
+
+    async def connect(self, _cls, device, name, **kwargs):
+        assert kwargs["ble_device_callback"]() is device
+        if self.connect_error:
+            raise self.connect_error
+        self.connects += 1
+        return self
+
+    async def disconnect(self):
+        self.disconnects += 1
+
+    async def clear_cache(self):
+        self.cache_cleared = True
+
+    async def start_notify(self, _, callback):
+        self.notify = callback
+
+    async def read_gatt_char(self, _):
+        self.nonce += 1
+        self.challenge = b"\x01" + self.nonce.to_bytes(8, "big")
+        return bytearray(self.challenge)
+
+    async def write_gatt_char(self, _, message, response):
+        assert response and message[0] == 5 and message[1] == len(message) - 2 == 12
+        good = hmac.new(self.key, self.challenge + message[:2] + message[10:], hashlib.sha256).digest()[:8]
+        if message[2:10] != good:
+            raise BleakError("Bluetooth GATT Error address=70:81 handle=59 error=128 description=Unknown")
+        self.rang.append(message[10:])
+        head, data = b"\x05\x0c", bytes([self.reply_state, 1]) + message[11:13]
+        key = self.key if self.genuine else b"x"
+        self.notify(None, bytearray(head + hmac.new(key, self.challenge + head + data + b"\x01", hashlib.sha256).digest()[:8] + data))
+
+
+def heard(address, time):
+    return SimpleNamespace(address=address, time=time, device=SimpleNamespace(address=address))
+
+
+@pytest.fixture(autouse=True)
+def _custom(enable_custom_integrations):
+    pass
+
+
+@pytest.fixture
+def nearby():
+    return [heard("11:22:33:44:55:66", 99), heard(ADDRESS, 5)]
+
+
+@pytest.fixture
+def tag(nearby):
+    fake = FakeTag()
+    base = "custom_components.find_hub_ring.tag."
+    devices = {}
+    with (
+        patch(base + "bluetooth.async_discovered_service_info", lambda hass, connectable: nearby),
+        patch(base + "bluetooth.async_ble_device_from_address",
+              lambda hass, a, connectable: devices.setdefault(a, SimpleNamespace(address=a))),
+        patch(base + "establish_connection", fake.connect),
+        patch(base + "REPLY_TIMEOUT", 0.05),
+    ):
+        yield fake
+
+
+@pytest.fixture
+async def entry(hass, enable_bluetooth, tag):
+    entry = MockConfigEntry(domain=DOMAIN, title="Wallet", data={CONF_IRK: IRK, CONF_RING_KEY: KEY})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry

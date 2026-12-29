@@ -1,0 +1,28 @@
+# Find Hub Ring
+
+Home Assistant integration that rings Google Find Hub tags (tested with Chipolo) over Bluetooth, through
+your ESPHome proxies. No Google login in Home Assistant, nothing leaves the house.
+
+Each tag gets **Ring** and **Stop ringing** buttons, and settings for ring time and volume.
+
+## What you need
+- A Bluetooth proxy in reach that allows active connections.
+- The tag set up as a [Private BLE Device](https://www.home-assistant.io/integrations/private_ble_device/) (its IRK).
+- The tag's **ring key**: the first 8 bytes of `SHA256(identity key + 0x02)`. The identity key can be read once
+  with [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools).
+
+Resetting a tag or pairing it again gives it a new ring key: use **Reconfigure** on the tag.
+
+A ring key can only ring its tag. Still, don't publish it.
+
+## How it works
+Addresses rotate, so the integration uses the IRK to find the tag's newest one. It connects, reads a one-time number,
+and sends a ring command signed with the ring key, as described in Google's
+[accessory spec](https://developers.google.com/nearby/fast-pair/specifications/extensions/fmdn). It then disconnects;
+the tag keeps ringing by itself.
+
+## Tests
+    uv venv .venv --python 3.14 && uv pip install -p .venv -r requirements_test.txt
+    .venv/bin/python -m pytest
+
+Not affiliated with Google or Chipolo.
