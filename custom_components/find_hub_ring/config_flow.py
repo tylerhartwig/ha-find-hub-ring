@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from typing import Any
 
@@ -10,6 +11,9 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_NAME
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -19,14 +23,36 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .const import CONF_IRK, CONF_RING_KEY, DOMAIN
+from .const import CONF_IDENTITY_KEY, CONF_IRK, CONF_PAIRED, CONF_RING_KEY, DOMAIN
 
 _KEY = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
-def _ring_key(text: str) -> str | None:
-    text = text.strip().lower()
-    return text if re.fullmatch(r"[0-9a-f]{16}", text) else None
+def _read_keys(user_input: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
+    """Return the entry data for the keys given, and the errors."""
+    ring = user_input.get(CONF_RING_KEY, "").strip().lower()
+    identity = user_input.get(CONF_IDENTITY_KEY, "").strip().lower()
+    if identity:
+        if not re.fullmatch(r"[0-9a-f]{64}", identity):
+            return {}, {CONF_IDENTITY_KEY: "invalid_identity_key"}
+        made = hashlib.sha256(bytes.fromhex(identity) + b"\x02").digest()[:8].hex()
+        if ring and ring != made:
+            return {}, {"base": "keys_differ"}
+        return {
+            CONF_RING_KEY: made,
+            CONF_IDENTITY_KEY: identity,
+            CONF_PAIRED: int(user_input.get(CONF_PAIRED, 0)),
+        }, {}
+    if not re.fullmatch(r"[0-9a-f]{16}", ring):
+        return {}, {CONF_RING_KEY: "invalid_ring_key"}
+    return {CONF_RING_KEY: ring}, {}
+
+
+_KEYS = {
+    vol.Optional(CONF_RING_KEY): _KEY,
+    vol.Optional(CONF_IDENTITY_KEY): _KEY,
+    vol.Optional(CONF_PAIRED): NumberSelector(NumberSelectorConfig(mode=NumberSelectorMode.BOX)),
+}
 
 
 class RingConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -47,13 +73,13 @@ class RingConfigFlow(ConfigFlow, domain=DOMAIN):
 
         errors = {}
         if user_input is not None:
-            if key := _ring_key(user_input[CONF_RING_KEY]):
+            keys, errors = _read_keys(user_input)
+            if keys:
                 irk = user_input[CONF_IRK]
                 self._async_abort_entries_match({CONF_IRK: irk})
                 return self.async_create_entry(
-                    title=user_input.get(CONF_NAME) or tags[irk], data={CONF_IRK: irk, CONF_RING_KEY: key}
+                    title=user_input.get(CONF_NAME) or tags[irk], data={CONF_IRK: irk, **keys}
                 )
-            errors[CONF_RING_KEY] = "invalid_ring_key"
 
         schema = vol.Schema(
             {
@@ -63,7 +89,7 @@ class RingConfigFlow(ConfigFlow, domain=DOMAIN):
                         mode=SelectSelectorMode.DROPDOWN,
                     )
                 ),
-                vol.Required(CONF_RING_KEY): _KEY,
+                **_KEYS,
                 vol.Optional(CONF_NAME): str,
             }
         )
@@ -72,14 +98,14 @@ class RingConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Change the ring key after the tag was paired again."""
+        """Add the identity key, or change keys after the tag was paired again."""
         errors = {}
         if user_input is not None:
-            if key := _ring_key(user_input[CONF_RING_KEY]):
+            keys, errors = _read_keys(user_input)
+            if keys:
                 return self.async_update_reload_and_abort(
-                    self._get_reconfigure_entry(), data_updates={CONF_RING_KEY: key}
+                    self._get_reconfigure_entry(), data_updates=keys
                 )
-            errors[CONF_RING_KEY] = "invalid_ring_key"
         return self.async_show_form(
-            step_id="reconfigure", data_schema=vol.Schema({vol.Required(CONF_RING_KEY): _KEY}), errors=errors
+            step_id="reconfigure", data_schema=vol.Schema(_KEYS), errors=errors
         )

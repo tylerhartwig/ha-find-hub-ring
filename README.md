@@ -13,6 +13,10 @@ sound for shorter or quieter rings.
 - The tag's **ring key**: the first 8 bytes of `SHA256(identity key + 0x02)`. The identity key can be read once
   with [GoogleFindMyTools](https://github.com/leonboe1/GoogleFindMyTools).
 
+**Battery:** give the tag's identity key too, and you get a sensor saying normal, low or critical. Tags broadcast
+this, so it costs them nothing. The identity key can also recognize the tag and decrypt its location reports, so
+keep it private; ringing works without it.
+
 Resetting a tag or pairing it again gives it a new ring key: use **Reconfigure** on the tag.
 
 A ring key can only ring its tag. Still, don't publish it.

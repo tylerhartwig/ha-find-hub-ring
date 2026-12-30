@@ -3,41 +3,98 @@
     "step": {
       "user": {
         "title": "Add a tag",
-        "description": "Pick the tag and enter its ring key. The tag must already be set up as a Private BLE Device.",
-        "data": {"irk": "Tag", "ring_key": "Ring key", "name": "Name"},
+        "description": "Pick the tag and enter its ring key or identity key, from find_hub_ring_keys.py. The tag must already be set up as a Private BLE Device.",
+        "data": {
+          "irk": "Tag",
+          "ring_key": "Ring key",
+          "identity_key": "Identity key",
+          "paired": "Pairing time",
+          "name": "Name"
+        },
         "data_description": {
-          "ring_key": "16 characters, from find_hub_ring_keys.py",
+          "ring_key": "16 characters. Not needed with an identity key",
+          "identity_key": "Optional, 64 characters. Needed for the battery level",
+          "paired": "The number saved with the identity key",
           "name": "Leave empty to use the tag's name"
         }
       },
       "reconfigure": {
-        "title": "New ring key",
-        "description": "A tag gets a new ring key when it is reset or paired again.",
-        "data": {"ring_key": "Ring key"}
+        "title": "Change keys",
+        "description": "A tag gets new keys when it is reset or paired again. The identity key adds the battery level.",
+        "data": {
+          "ring_key": "Ring key",
+          "identity_key": "Identity key",
+          "paired": "Pairing time"
+        },
+        "data_description": {
+          "ring_key": "16 characters. Not needed with an identity key",
+          "identity_key": "Optional, 64 characters. Needed for the battery level",
+          "paired": "The number saved with the identity key"
+        }
       }
     },
-    "error": {"invalid_ring_key": "A ring key is 16 characters: 0-9 and a-f."},
+    "error": {
+      "invalid_ring_key": "A ring key is 16 characters: 0-9 and a-f.",
+      "invalid_identity_key": "An identity key is 64 characters: 0-9 and a-f.",
+      "keys_differ": "These keys belong to different tags."
+    },
     "abort": {
       "already_configured": "This tag is already set up.",
       "no_private_ble_device": "No tag left to add. Add the tag as a Private BLE Device first.",
-      "reconfigure_successful": "The ring key was changed."
+      "reconfigure_successful": "The keys were changed."
     }
   },
   "entity": {
-    "button": {"ring": {"name": "Ring"}, "stop": {"name": "Stop ringing"}},
-    "number": {"ring_time": {"name": "Ring time"}},
+    "button": {
+      "ring": {
+        "name": "Ring"
+      },
+      "stop": {
+        "name": "Stop ringing"
+      }
+    },
+    "number": {
+      "ring_time": {
+        "name": "Ring time"
+      }
+    },
     "select": {
       "volume": {
         "name": "Ring volume",
-        "state": {"default": "Default", "low": "Low", "medium": "Medium", "high": "High"}
+        "state": {
+          "default": "Default",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Battery",
+        "state": {
+          "normal": "Normal",
+          "low": "Low",
+          "critical": "Critical"
+        }
       }
     }
   },
   "exceptions": {
-    "not_found": {"message": "{name} isn't in range of any Bluetooth proxy."},
-    "no_connection": {"message": "Couldn't connect to {name}. It may be too far away or busy with a phone. Try again."},
-    "refused": {"message": "{name} refused the ring key. If it was reset or paired again, it needs a new one."},
-    "not_supported": {"message": "{name} doesn't offer the Find Hub ring command. Try once more; if it was just updated, the first try can fail."},
-    "ring_failed": {"message": "{name} answered, but couldn't start ringing."}
+    "not_found": {
+      "message": "{name} isn't in range of any Bluetooth proxy."
+    },
+    "no_connection": {
+      "message": "Couldn't connect to {name}. It may be too far away or busy with a phone. Try again."
+    },
+    "refused": {
+      "message": "{name} refused the ring key. If it was reset or paired again, it needs a new one."
+    },
+    "not_supported": {
+      "message": "{name} doesn't offer the Find Hub ring command. Try once more; if it was just updated, the first try can fail."
+    },
+    "ring_failed": {
+      "message": "{name} answered, but couldn't start ringing."
+    }
   }
 }

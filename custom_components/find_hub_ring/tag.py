@@ -56,13 +56,18 @@ class Tag:
         self._save_layout = save_layout
 
     @callback
+    def owns(self, address: str) -> bool:
+        """Tell whether an address is one of this tag's."""
+        return resolve_private_address(self._cipher, address)
+
+    @callback
     def find(self) -> BLEDevice | None:
         """Return the tag at its current address. Old addresses linger, so take the newest."""
         newest = max(
             (
                 info
                 for info in bluetooth.async_discovered_service_info(self.hass, connectable=True)
-                if resolve_private_address(self._cipher, info.address)
+                if self.owns(info.address)
             ),
             key=lambda info: info.time,
             default=None,

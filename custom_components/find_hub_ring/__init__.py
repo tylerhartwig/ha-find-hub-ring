@@ -10,7 +10,7 @@ from .const import CONF_IRK, CONF_LAYOUT, CONF_RING_KEY
 from .layout import Layout
 from .tag import Tag
 
-PLATFORMS = [Platform.BUTTON, Platform.NUMBER, Platform.SELECT]
+PLATFORMS = [Platform.BUTTON, Platform.NUMBER, Platform.SELECT, Platform.SENSOR]
 
 type RingConfigEntry = ConfigEntry[Tag]
 

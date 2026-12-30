@@ -83,7 +83,7 @@ class FakeTag:
 
 
 def heard(address, time):
-    return SimpleNamespace(address=address, time=time, device=SimpleNamespace(address=address))
+    return SimpleNamespace(address=address, time=time, device=SimpleNamespace(address=address), service_data={})
 
 
 @pytest.fixture(autouse=True)
