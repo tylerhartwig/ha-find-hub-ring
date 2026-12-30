@@ -107,6 +107,14 @@ async def test_wrong_key_is_not_retried(hass, entry, tag, nearby):
     assert tag.connects == 2
 
 
+async def test_dropped_link_is_retried(hass, entry, tag):
+    tag.drops = 1
+    await press(hass)
+    assert len(tag.rang) == 1 and tag.connects == tag.disconnects == 2
+    tag.drops = 9
+    await fails(hass, "no_connection")
+
+
 async def test_works_if_the_cache_changes(hass, entry, tag, nearby, monkeypatch):
     await press(hass)
     monkeypatch.setattr("custom_components.find_hub_ring.layout._caches", lambda *_: [object()])

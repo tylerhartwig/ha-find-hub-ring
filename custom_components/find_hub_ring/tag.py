@@ -23,6 +23,7 @@ from .protocol import BEACON_ACTIONS, CHALLENGE_LENGTH, FAILED, ring_request, ri
 _LOGGER = logging.getLogger(__name__)
 
 REPLY_TIMEOUT = 5
+EXCHANGE_TIMEOUT = 8  # normally under a second; a dropped link takes 20 to notice
 TOTAL_TIMEOUT = 45
 
 # The tag's "unauthenticated" error, as worded by ESPHome proxies, BlueZ and macOS
@@ -113,7 +114,14 @@ class Tag:
                 device = self.find() or device
                 forget(self.hass, device.address)
         try:
-            return await self._talk(device, seconds, volume, attempts=3)
+            try:
+                return await self._talk(device, seconds, volume, attempts=3)
+            except (BleakError, TimeoutError) as err:
+                if _REFUSED.search(str(err)):
+                    raise
+                _LOGGER.debug("%s: trying once more: %r", self.name, err)
+                device = self.find() or device
+                return await self._talk(device, seconds, volume, attempts=2)
         except StaleLayout as err:
             forget(self.hass, device.address)
             raise self._error("not_supported") from err
@@ -131,22 +139,23 @@ class Tag:
             if client.services.get_characteristic(BEACON_ACTIONS) is None:
                 raise StaleLayout("no ring control")
 
-            # Read before writing anything: it shows whether the handles are right
-            challenge = bytes(await client.read_gatt_char(BEACON_ACTIONS))
-            if len(challenge) != CHALLENGE_LENGTH:
-                raise StaleLayout(f"unexpected challenge of {len(challenge)} bytes")
-
             answer: asyncio.Future[int] = self.hass.loop.create_future()
+            challenge = b""
 
             def notified(_sender: object, data: bytearray) -> None:
                 state = ring_state(self._key, challenge, bytes(data))
                 if state is not None and not answer.done():
                     answer.set_result(state)
 
-            await client.start_notify(BEACON_ACTIONS, notified)
-            await client.write_gatt_char(
-                BEACON_ACTIONS, ring_request(self._key, challenge, seconds, volume), response=True
-            )
+            async with asyncio.timeout(EXCHANGE_TIMEOUT):
+                # Read before writing anything: it shows whether the handles are right
+                challenge = bytes(await client.read_gatt_char(BEACON_ACTIONS))
+                if len(challenge) != CHALLENGE_LENGTH:
+                    raise StaleLayout(f"unexpected challenge of {len(challenge)} bytes")
+                await client.start_notify(BEACON_ACTIONS, notified)
+                await client.write_gatt_char(
+                    BEACON_ACTIONS, ring_request(self._key, challenge, seconds, volume), response=True
+                )
             self._remember(client)
             try:
                 async with asyncio.timeout(REPLY_TIMEOUT):

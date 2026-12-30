@@ -34,6 +34,7 @@ class FakeTag:
         self.connect_error = None
         self.layout = {"service": [40, "0000fe2c-0000-1000-8000-00805f9b34fb"], "ring": 59, "notify": 60}
         self.has_ring = True
+        self.drops = 0  # connections that break off
         self.asked = 0  # times the tag was asked for its services
         self.cache = {}
         self.attempts = []
@@ -67,6 +68,9 @@ class FakeTag:
     async def read_gatt_char(self, _):
         if self.services.get_characteristic(BEACON_ACTIONS).handle != self.layout["ring"]:
             return bytearray(b"5.10.0")  # some other value
+        if self.drops:
+            self.drops -= 1
+            raise BleakError("Bluetooth GATT Error handle=59 error=133 description=Error")
         self.nonce += 1
         self.challenge = b"\x01" + self.nonce.to_bytes(8, "big")
         return bytearray(self.challenge)
