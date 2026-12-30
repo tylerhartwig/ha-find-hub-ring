@@ -23,6 +23,9 @@ and sends a ring command signed with the ring key, as described in Google's
 [accessory spec](https://developers.google.com/nearby/fast-pair/specifications/extensions/fmdn). It then disconnects;
 the tag keeps ringing by itself.
 
+The first ring of a new tag takes 5 to 12 seconds, because the proxy has to ask it for its list of services. The
+integration remembers the answer, so later rings skip that. After a firmware update it asks again by itself.
+
 ## Tests
     uv venv .venv --python 3.14 && uv pip install -p .venv -r requirements_test.txt
     .venv/bin/python -m pytest

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from bleak.exc import BleakError
+from bluetooth_data_tools import get_cipher_for_irk
 import pytest
 
 from custom_components.find_hub_ring import protocol
@@ -40,8 +41,6 @@ async def test_settings(hass, entry, tag):
 
 async def test_newest_address_wins(hass, tag, nearby):
     # Two addresses of the same tag: build a second one from the same key
-    from bluetooth_data_tools import get_cipher_for_irk
-
     prand = bytes.fromhex("400001")
     block = get_cipher_for_irk(bytes.fromhex(IRK)).encryptor().update(bytes(13) + prand)
     newer = ":".join(f"{b:02X}" for b in prand + block[13:16])
@@ -69,10 +68,51 @@ async def test_no_connection(hass, entry, tag, error):
     await fails(hass, "no_connection")
 
 
-async def test_no_ring_support_clears_cache(hass, entry, tag):
+async def test_no_ring_support(hass, entry, tag):
     tag.has_ring = False
     await fails(hass, "not_supported")
-    assert tag.cache_cleared and tag.disconnects == 1
+    assert not tag.cache and tag.disconnects == 1  # asks again next time
+
+
+def rotate(nearby, prand):
+    """The tag moves to a new address."""
+    block = get_cipher_for_irk(bytes.fromhex(IRK)).encryptor().update(bytes(13) + bytes.fromhex(prand))
+    nearby.append(heard(":".join(f"{b:02X}" for b in bytes.fromhex(prand) + block[13:16]), 1000 + int(prand, 16)))
+
+
+async def test_asks_for_services_only_once(hass, entry, tag, nearby):
+    for prand in ("400001", "400002", "400003"):
+        rotate(nearby, prand)
+        await press(hass)
+    assert tag.asked == 1 and tag.connects == len(tag.rang) == 3
+    assert entry.data["layout"] == tag.layout  # kept over a restart
+
+
+async def test_firmware_update_moves_the_control(hass, entry, tag, nearby):
+    await press(hass)
+    tag.layout = {**tag.layout, "ring": 71, "notify": 72}
+    rotate(nearby, "400001")
+    await press(hass)
+    assert tag.asked == 2 and len(tag.rang) == 2 and entry.data["layout"]["ring"] == 71
+    assert tag.connects == tag.disconnects == 3
+    rotate(nearby, "400002")
+    await press(hass)
+    assert tag.asked == 2
+
+
+async def test_wrong_key_is_not_retried(hass, entry, tag, nearby):
+    await press(hass)
+    tag.key = b"something"
+    await fails(hass, "refused")
+    assert tag.connects == 2
+
+
+async def test_works_if_the_cache_changes(hass, entry, tag, nearby, monkeypatch):
+    await press(hass)
+    monkeypatch.setattr("custom_components.find_hub_ring.layout._caches", lambda *_: [object()])
+    rotate(nearby, "400001")
+    await press(hass)
+    assert tag.asked == len(tag.rang) == 2
 
 
 async def test_tag_cannot_ring(hass, entry, tag):

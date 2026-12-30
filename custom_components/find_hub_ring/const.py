@@ -3,6 +3,7 @@
 DOMAIN = "find_hub_ring"
 
 CONF_IRK = "irk"
+CONF_LAYOUT = "layout"  # saved by itself, see layout.py
 CONF_RING_KEY = "ring_key"
 
 # What the Find Hub app asks for. Chipolo tags play a different, broken-up sound for
